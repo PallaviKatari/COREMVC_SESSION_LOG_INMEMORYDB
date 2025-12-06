@@ -1,0 +1,19 @@
+﻿@{
+    Layout = "_Layout";
+    var role = Context.Session.GetString("UserRole") ?? "User";
+    var full = Context.Session.GetString("FullName") ?? Context.Session.GetString("UserName");
+}
+
+<h2>Dashboard</h2>
+
+<p>Welcome, <strong>@full</strong>! Role: <span class="badge bg-info">@role</span></p>
+
+@if (role == "Admin")
+{
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">Admin panel</h5>
+            <p>You are an admin — show admin links here.</p>
+        </div>
+    </div>
+}

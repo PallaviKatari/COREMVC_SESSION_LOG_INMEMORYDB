@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>@ViewData["Title"] - YourApp</title>
+    <meta name="viewport" content="width=device-width" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="icon" type="image/x-icon" href="~/favicon.ico" />
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">YourApp</a>
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    @if (Context.Session.GetString("UserName") != null)
+                    {
+                        <li class="nav-item">
+                            <span class="nav-link"><i class="fa fa-user"></i> @Context.Session.GetString("FullName")</span>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-danger" href="#" id="logoutBtn"><i class="fa fa-sign-out-alt"></i> Logout</a>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        @RenderBody()
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Logout confirmation (SweetAlert)
+        document.getElementById('logoutBtn')?.addEventListener('click', function (e) {
+            e.preventDefault();
+            Swal.fire({
+                title: 'Logout?',
+                text: 'Are you sure you want to logout?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, logout',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.location.href = '/Auth/Logout';
+                }
+            });
+        });
+
+        // Session timeout warning logic using sessionExpiry cookie
+        (function () {
+            function parseExpiry() {
+                const v = (document.cookie.split('; ').find(row => row.startsWith('sessionExpiry=')) || '').split('=')[1];
+                if (!v) return null;
+                try { return new Date(decodeURIComponent(v)); } catch { return null; }
+            }
+
+            function checkExpiry() {
+                const expiry = parseExpiry();
+                if (!expiry) return;
+                const msLeft = expiry.getTime() - Date.now();
+                const minutesLeft = msLeft / 60000;
+
+                // Show warning when < 1 minute remaining
+                if (minutesLeft <= 1 && minutesLeft > 0) {
+                    Swal.fire({
+                        title: 'Session about to expire',
+                        text: 'You will be logged out soon. Do you want to extend your session?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Extend Session',
+                        cancelButtonText: 'Logout now'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            // call a lightweight endpoint to refresh sessionExpiry cookie
+                            fetch('/_session/refresh', { method: 'POST', credentials: 'same-origin' })
+                                .then(() => {
+                                    Swal.fire({ icon: 'success', title: 'Session extended' });
+                                })
+                                .catch(() => Swal.fire('Error', 'Unable to extend session', 'error'));
+                        } else {
+                            window.location.href = '/Auth/Logout';
+                        }
+                    });
+                } else if (msLeft <= 0) {
+                    // expired
+                    window.location.href = '/Auth/Logout';
+                }
+            }
+
+            // check every 15 seconds
+            setInterval(checkExpiry, 15000);
+        })();
+    </script>
+
+    @RenderSection("Scripts", required: false)
+</body>
+</html>
